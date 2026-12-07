@@ -233,3 +233,16 @@ The Flink dashboard is at `http://localhost:8081`.
 - CI with GitHub Actions running the test suite on every push
 - Flink checkpointing, and retry with backoff in the alert relay
 - Reconcile Flink's live alerts with the offline scores on the same replay
+## Data
+
+[PaySim](https://www.kaggle.com/datasets/ealaxi/paysim1): synthetic mobile-money transactions
+(E. A. Lopez-Rojas et al.). The dataset is not included in this repo; download it from Kaggle.
+
+## Author
+
+**Naveen Raghavan Palani**
+[LinkedIn](https://www.linkedin.com/in/nraghavanpalani) · [GitHub](https://github.com/NAV2399)
+
+## License
+
+Code released under the [MIT License](LICENSE).
