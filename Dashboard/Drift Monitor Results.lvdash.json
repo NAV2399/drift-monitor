@@ -1,0 +1,643 @@
+{
+  "datasets": [
+    {
+      "name": "be6b6ec4",
+      "displayName": "scorecard",
+      "config": {
+        "version": "1.1",
+        "source": "WITH graded AS (\r\n  SELECT scenario, detector,\r\n    CASE\r\n      WHEN scenario = 'no_drift' THEN CAST(false_alarms AS STRING) || ' false alarm(s)'\r\n      WHEN detector = 'psi_type' AND scenario <> 'type_shift_30pct' THEN 'not watched'\r\n      WHEN detector <> 'psi_type' AND scenario = 'type_shift_30pct' THEN 'not watched'\r\n      WHEN missed THEN 'missed'\r\n      ELSE 'caught (' || CAST(CAST(delay_windows AS INT) AS STRING) || ')'\r\n    END AS result\r\n  FROM workspace.drift_monitor.gold_detector_results\r\n)\r\nSELECT * FROM graded\r\nPIVOT (FIRST(result) FOR detector IN ('psi_amount', 'psi_type', 'ks_d_amount', 'adwin_amount'))\r\nORDER BY scenario",
+        "dimensions": [
+          {
+            "expr": "source.*"
+          }
+        ],
+        "measures": [
+          {
+            "name": "count",
+            "expr": "COUNT(*)",
+            "comment": "Represents the total number of rows in the dataset. Use this measure to count all",
+            "displayName": "Count"
+          }
+        ]
+      }
+    },
+    {
+      "name": "69783a12",
+      "displayName": "DELAYS",
+      "queryLines": [
+        "SELECT scenario, detector, CAST(delay_windows AS INT) AS delay_windows\r\n",
+        "FROM workspace.drift_monitor.gold_detector_results\r\n",
+        "WHERE scenario <> 'no_drift' AND NOT missed"
+      ]
+    },
+    {
+      "name": "cc3e2f1c",
+      "displayName": "FALSE_ALARMS",
+      "queryLines": [
+        "SELECT detector, false_alarms\r\n",
+        "FROM workspace.drift_monitor.gold_detector_results\r\n",
+        "WHERE scenario = 'no_drift'"
+      ]
+    },
+    {
+      "name": "a96a33b1",
+      "displayName": "DAILY",
+      "queryLines": [
+        "SELECT day, SUM(txns) AS transactions, SUM(fraud_txns) AS fraud_transactions\r\n",
+        "FROM workspace.drift_monitor.gold_daily_summary\r\n",
+        "GROUP BY day\r\n",
+        "ORDER BY day"
+      ]
+    },
+    {
+      "name": "ae470fd3",
+      "displayName": "Summary of Fraudulent and Total Transaction Counts",
+      "queryLines": [
+        "SELECT\r\n",
+        "    COUNT(*)                     AS total_rows,\r\n",
+        "    SUM(CAST(is_fraud AS INT))   AS fraud_rows\r\n",
+        "FROM workspace.drift_monitor.silver_transactions"
+      ]
+    },
+    {
+      "name": "3a532329",
+      "displayName": "Drift Detection Results for Amount Distribution Analysis",
+      "queryLines": [
+        "SELECT \r\n",
+        "    step,\r\n",
+        "    COUNT(*)        AS txns,\r\n",
+        "    SUM(CASE WHEN is_fraud THEN 1 ELSE 0 END) AS Total_Frauds,\r\n",
+        "    count(*) - SUM(CASE WHEN is_fraud THEN 1 ELSE 0 END) AS Total_Non_Frauds\r\n",
+        "FROM \r\n",
+        "     workspace.drift_monitor.silver_transactions\r\n",
+        "where step>= 700\r\n",
+        "group by step\r\n",
+        "ORDER BY step"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "4f7658fb",
+      "displayName": "Drift Monitor Results",
+      "layout": [
+        {
+          "widget": {
+            "name": "3d576560",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "69783a12",
+                  "fields": [
+                    {
+                      "name": "detector",
+                      "expression": "`detector`"
+                    },
+                    {
+                      "name": "scenario",
+                      "expression": "`scenario`"
+                    },
+                    {
+                      "name": "sum(delay_windows)",
+                      "expression": "SUM(`delay_windows`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "showDescription": true,
+                "title": {
+                  "value": "Detection delay windows by scenario and detector",
+                  "fields": []
+                },
+                "description": {
+                  "value": "```\nDelay = 50,000-transaction windows after drift starts. Zero-height bars: PSI and KS caught sudden drift at delay 0. Gaps elsewhere mean missed.\n```",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "mark": {
+                "layout": "group"
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "scenario",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "sum(delay_windows)",
+                  "axis": {
+                    "title": "Delay (50,000-transaction windows)"
+                  },
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "detector",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 8,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "drift_header",
+            "spec": {
+              "widgetType": "text",
+              "version": 1,
+              "encodings": {
+                "text": {
+                  "lines": [
+                    "## 🛰️ Drift Monitor — Detection Quality Overview\n",
+                    "\n",
+                    "PSI is fastest on sudden drift; only ADWIN catches slow drift, with zero false alarms. Recommendation: run both. 6.36M PaySim transactions, drift injected at known points."
+                  ],
+                  "fields": []
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "false_alarms_bar",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "cc3e2f1c",
+                  "fields": [
+                    {
+                      "name": "detector",
+                      "expression": "`detector`"
+                    },
+                    {
+                      "name": "sum(false_alarms)",
+                      "expression": "SUM(`false_alarms`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "False alarms by detector (no-drift scenario)",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "detector",
+                  "displayName": "detector",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "sum(false_alarms)",
+                  "formatTemplate": "{{ @formatted }}",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 2
+                    },
+                    "significantFigures": {
+                      "type": "max",
+                      "figures": 3
+                    }
+                  },
+                  "displayName": "false_alarms",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "detector",
+                  "displayName": "detector",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "adwin_amount",
+                        "color": {
+                          "themeColorType": "visualizationColors",
+                          "position": 3
+                        }
+                      },
+                      {
+                        "value": "ks_d_amount",
+                        "color": {
+                          "themeColorType": "visualizationColors",
+                          "position": 3
+                        }
+                      },
+                      {
+                        "value": "psi_type",
+                        "color": {
+                          "themeColorType": "visualizationColors",
+                          "position": 3
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 8,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "total_fraud_txns",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "a96a33b1",
+                  "fields": [
+                    {
+                      "name": "sum(fraud_transactions)",
+                      "expression": "SUM(`fraud_transactions`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Total fraud transactions:",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(fraud_transactions)",
+                  "rowNumber": 0,
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 14,
+            "width": 6,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "scorecard_table",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "be6b6ec4",
+                  "fields": [
+                    {
+                      "name": "scenario",
+                      "expression": "`scenario`"
+                    },
+                    {
+                      "name": "psi_amount",
+                      "expression": "`psi_amount`"
+                    },
+                    {
+                      "name": "psi_type",
+                      "expression": "`psi_type`"
+                    },
+                    {
+                      "name": "ks_d_amount",
+                      "expression": "`ks_d_amount`"
+                    },
+                    {
+                      "name": "adwin_amount",
+                      "expression": "`adwin_amount`"
+                    }
+                  ],
+                  "disaggregated": true,
+                  "orders": [
+                    {
+                      "direction": "DESC",
+                      "expression": "`psi_amount`"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "showDescription": true,
+                "title": {
+                  "value": "Offline evaluation: detector scorecard (drift injected at known points)",
+                  "fields": []
+                },
+                "description": {
+                  "value": "Results of a controlled test: drift injected into the 6.36M-row replay, each detector graded against the known start. Bracketed numbers are detection delay in 50,000-transaction windows. Not watched = the drift was in a feature this detector doesn't monitor.",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "scenario"
+                  },
+                  {
+                    "fieldName": "psi_amount"
+                  },
+                  {
+                    "fieldName": "psi_type"
+                  },
+                  {
+                    "fieldName": "ks_d_amount"
+                  },
+                  {
+                    "fieldName": "adwin_amount"
+                  }
+                ],
+                "rowOrder": [
+                  {
+                    "by": "column-reversed",
+                    "field": {
+                      "index": 1
+                    }
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 17,
+            "width": 12,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "daily_combo",
+            "queries": [
+              {
+                "name": "combo_primary_1",
+                "query": {
+                  "datasetName": "a96a33b1",
+                  "fields": [
+                    {
+                      "name": "day",
+                      "expression": "`day`"
+                    },
+                    {
+                      "name": "sum(transactions)",
+                      "expression": "SUM(`transactions`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "combo_secondary_1",
+                "query": {
+                  "datasetName": "a96a33b1",
+                  "fields": [
+                    {
+                      "name": "day",
+                      "expression": "`day`"
+                    },
+                    {
+                      "name": "sum(fraud_transactions)",
+                      "expression": "SUM(`fraud_transactions`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "showDescription": true,
+                "title": {
+                  "value": "Daily transactions vs. fraud transactions",
+                  "fields": []
+                },
+                "description": {
+                  "value": "Fraud stays steady at about 220–320 transactions a day, while total volume swings from over 500,000 to almost nothing (days 3–5, and from day 18). So a fraud rate (fraud ÷ volume) spikes on quiet days even though fraud itself hasn't changed: day 3 shows 29% on 1,070 transactions. Check both numerator and denominator before alerting on a ratio.",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "combo",
+              "encodings": {
+                "x": {
+                  "fieldName": "day",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "primary": {
+                    "layers": [
+                      {
+                        "encodings": {
+                          "value": {
+                            "fieldName": "sum(transactions)"
+                          }
+                        },
+                        "visual": "bar",
+                        "queryName": "combo_primary_1"
+                      }
+                    ],
+                    "scale": {
+                      "type": "quantitative"
+                    },
+                    "axis": {
+                      "title": "Transactions per day"
+                    }
+                  },
+                  "secondary": {
+                    "layers": [
+                      {
+                        "encodings": {
+                          "value": {
+                            "fieldName": "sum(fraud_transactions)"
+                          }
+                        },
+                        "visual": "line",
+                        "queryName": "combo_secondary_1"
+                      }
+                    ],
+                    "scale": {
+                      "type": "quantitative"
+                    },
+                    "axis": {
+                      "title": "Fraud transactions per day"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 12,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "rows-reconciled",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ae470fd3",
+                  "fields": [
+                    {
+                      "name": "sum(total_rows)",
+                      "expression": "SUM(`total_rows`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "showDescription": false,
+                "title": {
+                  "value": "Rows Reconciled :",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(total_rows)",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 6
+                    },
+                    "significantFigures": {
+                      "type": "exact",
+                      "figures": 6
+                    },
+                    "negativeSign": "standard"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 14,
+            "width": 6,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "0dd402a2",
+            "spec": {
+              "widgetType": "text",
+              "version": 1,
+              "encodings": {
+                "text": {
+                  "lines": [
+                    "Live pipeline (Kafka → Flink → email alerts): verified on full replays<br>• Clean replay: 123 windows, 4 alerts, about 4% false alarms (target under 5%). All 4 come from one natural rise in amounts on day 12–13.<br>• Sudden drift injected (amounts ×2 from step 360): caught at delay 0, alert emailed, 4 consecutive windows, then quiet as designed.<br>• Rule: compare each 6-hour window with the same time yesterday; skip windows under 1,000 transactions."
+                  ],
+                  "fields": []
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 22,
+            "width": 12,
+            "height": 2
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "widgetHeaderAlignment": "ALIGNMENT_UNSPECIFIED"
+    },
+    "applyModeEnabled": false
+  }
+}
