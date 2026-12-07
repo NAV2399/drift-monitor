@@ -66,6 +66,7 @@ PaySim CSV ──▶ Producer ──▶ Redpanda (Kafka) — topic "transactions
 |---|---|---|
 | Event contract | `generator/contract.py` | Renames raw PaySim fields once, at the source, into a clean schema |
 | Producer | `generator/producer.py` | Streams PaySim in time order to Kafka (≈ 6,400–8,600 events/s on a laptop) |
+| dashboards/  Databricks AI/BI dashboard definition (.lvdash.json) |
 | Drift injection | `generator/drift.py` | Sudden, gradual and transaction-type drift, each with exact labels |
 | Broker | `infra/docker-compose.yml` | Redpanda (Kafka-compatible), with internal and external listeners |
 | S3 sink | `cloud/s3_sink.py` | Writes 50,000-event Parquet files to S3; commits offsets only after a successful write |
