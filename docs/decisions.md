@@ -32,3 +32,5 @@
 - **Balance columns:** 3,678,407 of 4,963,336 outgoing rows (74%) don't balance. Treated as unreliable; flagged in silver, never used by gold or detectors.
 - **Dataset tail:** day 31 contains only fraud (136 TRANSFER + 136 CASH_OUT, 100% fraud). The final window is unrepresentative; excluded from detection.
 - **Ratio alerts:** day 3's 29% fraud rate comes from volume collapsing (1,070 txns), not more fraud (310, a normal count). Check numerator and denominator before alerting on a ratio.
+- **Live rule verified:** on a clean full replay, Flink emitted 123 windows and 4 alerts, matching the calibration (4 of 93 judged, about 4%). All 4 alerts fall in one burst on day 12–13: a genuine natural rise in amounts that the injected-drift ground truth counts as false alarms.
+- **Dataset tail:** normal activity becomes intermittent from about step 700 and stops entirely after step 718. Steps 719–743 (the last 25 hours) contain only fraud, all as TRANSFER → CASH_OUT pairs (every hourly count is even). Simulation artifact: excluded from detection.
