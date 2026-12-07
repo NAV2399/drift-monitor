@@ -1,8 +1,9 @@
 # Drift Monitor — Real-Time Data Drift Detection for Transaction Streams
 [![tests](https://github.com/NAV2399/drift-monitor/actions/workflows/tests.yml/badge.svg)](https://github.com/NAV2399/drift-monitor/actions/workflows/tests.yml)
 
-![Drift Monitor results dashboard: detector scorecard](Dashboard/Evaluator.png)
-
+![Drift Monitor results dashboard: detector scorecard](docs/dashboard-overview.png)
+![Detection delay and false alarms by detector](docs/dashboard-delays.png)
+![Daily transactions vs fraud: fraud stays steady while volume swings](docs/dashboard-daily.png)
 
 A reproducible streaming evaluation harness that detects distribution drift in financial transaction streams and compares drift-detection methods against known, injected ground truth.
 
