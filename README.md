@@ -181,6 +181,26 @@ docker exec flink-jobmanager ./bin/flink run -d -py /opt/flink/jobs/flink_job.py
 python -m streaming.alert_relay        # terminal 1: prints alerts (email optional)
 python -m generator.producer           # terminal 2: replays all transactions
 ```
+## Live run evidence
+
+## Live run evidence
+
+The full pipeline was replayed live on 7 December 2026: all 6,362,620 PaySim transactions,
+with a sudden drift injected (amounts doubled from step 360).
+
+| Check | Result |
+|---|---|
+| Events replayed | 6,362,620 in 691 s (~9,200 events/s) |
+| Windows closed (`window-stats`) | 123 of 123 expected |
+| Alerts raised (`drift-alerts`) | 8: 4 natural shift (days 12–13) + 4 injected drift |
+| Detection delay | 0 windows: caught in the first drifted window |
+| Alerts emailed to Gmail | 8 of 8 |
+
+Alerts go from Flink to a Kafka topic, then a Python relay emails them through Gmail SMTP
+using an App Password. The password comes only from environment variables, never from the code or the repo.
+
+Full write-up with screenshots (Flink job, producer, relay, Gmail, topic counts, S3 sink):
+[docs/evidence/live-run-evidence.pdf](docs/evidence/live-run-evidence.pdf)
 
 The Flink dashboard is at `http://localhost:8081`.
 
